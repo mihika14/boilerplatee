@@ -1,25 +1,63 @@
-import logo from './logo.svg';
-import './App.css';
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { ThemeProvider } from './context/ThemeContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import Navbar from './components/Navbar';
+import Login from './pages/Login';
+import Chatbot from './pages/Chatbot';
+import UserManagement from './pages/UserManagement';
 
-function App() {
+// Private Route Component for Protection
+const PrivateRoute = ({ children, roles }) => {
+  const { user } = useAuth();
+
+  if (!user) {
+    return <Navigate to="/login" />;
+  }
+
+  if (roles && !roles.includes(user.role)) {
+    return <div style={{ padding: '2rem', textAlign: 'center' }}>Access Denied</div>;
+  }
+
+  return children;
+};
+
+const AppContent = () => {
   return (
-    <div className="App">
-      <header className="App-header">
-        <img src={logo} className="App-logo" alt="logo" />
-        <p>
-          Edit <code>src/App.js</code> and save to reload.
-        </p>
-        <a
-          className="App-link"
-          href="https://reactjs.org"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Learn React
-        </a>
-      </header>
-    </div>
+    <>
+      <Navbar />
+      <Routes>
+        <Route path="/" element={<Navigate to="/chat" />} />
+        <Route path="/login" element={<Login />} />
+        
+        {/* Protected Chat Route */}
+        <Route path="/chat" element={
+          <PrivateRoute>
+            <Chatbot />
+          </PrivateRoute>
+        } />
+
+        {/* Protected Admin Route */}
+        <Route path="/admin" element={
+          <PrivateRoute roles={['admin']}>
+            <UserManagement />
+          </PrivateRoute>
+        } />
+      </Routes>
+    </>
   );
-}
+};
+
+const App = () => {
+  return (
+    <BrowserRouter>
+      <ThemeProvider>
+        <AuthProvider>
+          <AppContent />
+        </AuthProvider>
+      </ThemeProvider>
+    </BrowserRouter>
+  );
+};
 
 export default App;
