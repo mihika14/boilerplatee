@@ -1,92 +1,99 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Mic, Send, StopCircle, Loader } from 'lucide-react';
+import { Mic, Send, StopCircle, Loader, Image as ImageIcon, X } from 'lucide-react';
 
 const Chatbot = () => {
   const [messages, setMessages] = useState([
-    { id: 1, text: "Hello! I am your AI assistant. You can type or record audio.", sender: 'ai' }
+    { id: 1, text: "Hello! I am your AI assistant. You can type, record audio, or upload images.", sender: 'ai' }
   ]);
   const [input, setInput] = useState('');
+  const [selectedImage, setSelectedImage] = useState(null); // State for the image file
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   
   const bottomRef = useRef(null);
-  
-  // Ref to hold the SpeechRecognition instance
   const recognitionRef = useRef(null);
+  const fileInputRef = useRef(null); // Ref for the hidden file input
 
   useEffect(() => {
-    // Initialize Web Speech API
+    // --- Web Speech API Initialization (Same as before) ---
     if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       recognitionRef.current = new SpeechRecognition();
-      recognitionRef.current.continuous = false; // Stop after one sentence
-      recognitionRef.current.interimResults = true; // Show results while talking
+      recognitionRef.current.continuous = false;
+      recognitionRef.current.interimResults = true;
       recognitionRef.current.lang = 'en-US';
 
-      // ON RESULT: Update input box with real text
       recognitionRef.current.onresult = (event) => {
         const transcript = Array.from(event.results)
           .map(result => result[0])
           .map(result => result.transcript)
           .join('');
-        
         setInput(transcript);
       };
 
-      // ON END: Stop recording UI
-      recognitionRef.current.onend = () => {
-        setIsRecording(false);
-      };
-
-      // ON ERROR
+      recognitionRef.current.onend = () => setIsRecording(false);
       recognitionRef.current.onerror = (event) => {
-        console.error('Speech recognition error', event.error);
+        console.error('Speech error', event.error);
         setIsRecording(false);
       };
-    } else {
-      console.warn("Web Speech API not supported in this browser.");
     }
-
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]); // Removed dependencies that cause re-initialization loops
+  }, [messages]);
 
-  const addMessage = (text, sender) => {
-    setMessages(prev => [...prev, { id: Date.now(), text, sender }]);
+  const addMessage = (text, image, sender) => {
+    setMessages(prev => [...prev, { id: Date.now(), text, image, sender }]);
+  };
+
+  // --- Image Handling Logic ---
+  const handleImageSelect = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      // Convert image to Base64 string for immediate preview/display
+      reader.onloadend = () => {
+        setSelectedImage(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleSend = () => {
-    if (!input.trim()) return;
+    if (!input.trim() && !selectedImage) return;
     
-    // 1. Add User Message
-    addMessage(input, 'user');
-    const userText = input; // capture text before clearing
+    // 1. Add User Message (Text + Image)
+    addMessage(input, selectedImage, 'user');
+    
+    // Capture data for "backend" simulation
+    const userText = input; 
+    const hasImage = !!selectedImage;
+
+    // Reset Input States
     setInput('');
+    setSelectedImage(null);
     setIsProcessing(true);
 
-    // 2. Simulate AI Response (Mock Data)
+    // 2. Simulate AI Response
     setTimeout(() => {
       let response = "I understood that.";
-      if (userText.toLowerCase().includes("hello")) response = "Hi there! How can I help?";
+      
+      if (hasImage) response = "I see the image you uploaded! It looks interesting.";
+      else if (userText.toLowerCase().includes("hello")) response = "Hi there! How can I help?";
       else if (userText.toLowerCase().includes("time")) response = `The current time is ${new Date().toLocaleTimeString()}`;
       
-      addMessage(response, 'ai');
+      addMessage(response, null, 'ai');
       setIsProcessing(false);
     }, 1000);
   };
 
   const toggleRecord = () => {
-    if (!recognitionRef.current) {
-      alert("Your browser does not support Speech to Text.");
-      return;
-    }
-
+    if (!recognitionRef.current) return alert("Browser not supported");
     if (isRecording) {
       recognitionRef.current.stop();
       setIsRecording(false);
     } else {
       recognitionRef.current.start();
       setIsRecording(true);
-      setInput(''); // Clear previous input
+      setInput('');
     }
   };
 
@@ -105,7 +112,22 @@ const Chatbot = () => {
             color: msg.sender === 'user' ? '#fff' : 'var(--text-primary)',
             boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
           }}>
-            {msg.text}
+            {/* Render Image if it exists */}
+            {msg.image && (
+              <img 
+                src={msg.image} 
+                alt="User upload" 
+                style={{ 
+                  maxWidth: '100%', 
+                  maxHeight: '200px', // Limit height
+                  borderRadius: '8px', 
+                  display: 'block', 
+                  marginBottom: msg.text ? '10px' : '0' 
+                }} 
+              />
+            )}
+            {/* Render Text if it exists */}
+            {msg.text && <div>{msg.text}</div>}
           </div>
         ))}
         {isProcessing && (
@@ -117,54 +139,92 @@ const Chatbot = () => {
       </div>
 
       {/* Input Area */}
-      <div className="card" style={{ padding: '10px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <button 
-          onClick={toggleRecord} 
-          className={`btn ${isRecording ? 'pulse' : ''}`}
-          style={{ 
-            background: isRecording ? '#ef4444' : 'var(--bg-primary)', 
-            color: isRecording ? 'white' : 'var(--text-primary)', 
-            borderRadius: '50%', 
-            width: '50px',
-            height: '50px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 0,
-            flexShrink: 0
-          }}
-        >
-          {isRecording ? <StopCircle size={24} /> : <Mic size={24} />}
-        </button>
+      <div className="card" style={{ padding: '10px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        
+        {/* Preview Area: Shows ONLY if an image is selected but not sent yet */}
+        {selectedImage && (
+          <div style={{ position: 'relative', width: 'fit-content', marginLeft: '60px' }}>
+            <img 
+              src={selectedImage} 
+              alt="Preview" 
+              style={{ height: '60px', borderRadius: '8px', border: '1px solid var(--border)' }} 
+            />
+            <button 
+              onClick={() => setSelectedImage(null)}
+              style={{
+                position: 'absolute', top: -5, right: -5,
+                background: 'red', color: 'white', border: 'none',
+                borderRadius: '50%', width: '20px', height: '20px',
+                cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'
+              }}
+            >
+              <X size={12} />
+            </button>
+          </div>
+        )}
 
-        <input 
-          className="input-field" 
-          style={{ margin: 0, borderRadius: '25px', height: '50px' }}
-          placeholder={isRecording ? "Listening... (Speak now)" : "Type a message..."}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyPress={(e) => e.key === 'Enter' && handleSend()}
-        />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%' }}>
+          
+          {/* Audio Record Button */}
+          <button 
+            onClick={toggleRecord} 
+            className={`btn ${isRecording ? 'pulse' : ''}`}
+            style={{ 
+              background: isRecording ? '#ef4444' : 'var(--bg-primary)', 
+              color: isRecording ? 'white' : 'var(--text-primary)', 
+              borderRadius: '50%', width: '50px', height: '50px',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, flexShrink: 0
+            }}
+          >
+            {isRecording ? <StopCircle size={24} /> : <Mic size={24} />}
+          </button>
 
-        <button 
-          onClick={handleSend}
-          className="btn btn-primary"
-          style={{ 
-            borderRadius: '50%', 
-            width: '50px',
-            height: '50px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 0,
-            flexShrink: 0
-          }}
-        >
-          <Send size={22} />
-        </button>
+          {/* Hidden File Input */}
+          <input 
+            type="file" 
+            accept="image/*"
+            ref={fileInputRef}
+            onChange={handleImageSelect}
+            style={{ display: 'none' }}
+          />
+
+          {/* Image Upload Button */}
+          <button 
+            onClick={() => fileInputRef.current.click()}
+            className="btn"
+            style={{ 
+              background: 'var(--bg-primary)', color: 'var(--text-primary)',
+              borderRadius: '50%', width: '50px', height: '50px',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, flexShrink: 0
+            }}
+          >
+            <ImageIcon size={24} />
+          </button>
+
+          {/* Text Input */}
+          <input 
+            className="input-field" 
+            style={{ margin: 0, borderRadius: '25px', height: '50px' }}
+            placeholder={isRecording ? "Listening..." : "Type a message..."}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyPress={(e) => e.key === 'Enter' && handleSend()}
+          />
+
+          {/* Send Button */}
+          <button 
+            onClick={handleSend}
+            className="btn btn-primary"
+            style={{ 
+              borderRadius: '50%', width: '50px', height: '50px',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, flexShrink: 0
+            }}
+          >
+            <Send size={22} />
+          </button>
+        </div>
       </div>
       
-      {/* Styles */}
       <style>{`
         .spin { animation: spin 1s linear infinite; }
         @keyframes spin { 100% { transform: rotate(360deg); } }

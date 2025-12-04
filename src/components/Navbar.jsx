@@ -28,6 +28,8 @@ const Navbar = () => {
                 <Shield size={16} /> Users
               </Link>
             )}
+            <Link to="/trainBot" style={{ textDecoration: 'none', color: 'var(--text-primary)' }}>Knowledge Base</Link>
+        
             <span style={{ opacity: 0.6 }}>Hi, {user.name}</span>
             <button onClick={handleLogout} className="btn" style={{ padding: '5px' }}>
               <LogOut size={20} color="var(--text-primary)" />

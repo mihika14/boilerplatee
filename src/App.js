@@ -6,6 +6,7 @@ import Navbar from './components/Navbar';
 import Login from './pages/Login';
 import Chatbot from './pages/Chatbot';
 import UserManagement from './pages/UserManagement';
+import FileTrainingBot from './pages/FileTrainingBot';
 
 // Private Route Component for Protection
 const PrivateRoute = ({ children, roles }) => {
@@ -41,6 +42,12 @@ const AppContent = () => {
         <Route path="/admin" element={
           <PrivateRoute roles={['admin']}>
             <UserManagement />
+          </PrivateRoute>
+        } />
+
+         <Route path="/trainBot" element={
+          <PrivateRoute roles={['admin']}>
+            <FileTrainingBot />
           </PrivateRoute>
         } />
       </Routes>
